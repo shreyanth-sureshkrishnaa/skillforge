@@ -1,1 +1,0 @@
-/home/shreyanth/Projects/skillforge/target/debug/skillforge: /home/shreyanth/Projects/skillforge/src/config.rs /home/shreyanth/Projects/skillforge/src/main.rs /home/shreyanth/Projects/skillforge/src/skill.rs /home/shreyanth/Projects/skillforge/src/transfer.rs /home/shreyanth/Projects/skillforge/src/ui.rs
