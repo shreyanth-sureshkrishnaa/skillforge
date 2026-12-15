@@ -28,6 +28,13 @@ struct Frontmatter {
     description: Option<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DiffDirection {
+    LibraryNewer,
+    GlobalNewer,
+    Diverged,
+}
+
 #[derive(Debug, Clone)]
 pub struct SkillEntry {
     pub id: String,
@@ -35,6 +42,9 @@ pub struct SkillEntry {
     pub in_global: bool,
     pub is_symlink_global: bool,
     pub sync_state: SyncState,
+    pub diff_direction: Option<DiffDirection>,
+    pub collection_path: Option<PathBuf>,
+    pub global_path: Option<PathBuf>,
     pub frontmatter_name: Option<String>,
     pub description: String,
     pub line_count: usize,
@@ -119,7 +129,6 @@ fn parse_skill_md(dir: &Path) -> (Option<String>, String, usize, Vec<String>, Ve
     let preview_lines = lines
         .into_iter()
         .skip(body_start_idx)
-        .take(40)
         .map(|s| s.to_string())
         .collect();
 
@@ -149,32 +158,56 @@ fn list_supporting_files(dir: &Path) -> Vec<String> {
     files
 }
 
-fn dir_fingerprint(dir: &Path) -> String {
+fn fnv1a_64(bytes: &[u8]) -> u64 {
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for &b in bytes {
+        hash ^= u64::from(b);
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    hash
+}
+
+fn dir_fingerprint(dir: &Path) -> (String, u64) {
     let mut acc = String::new();
-    fn hash_walk(current: &Path, acc: &mut String) {
+    let mut latest_mtime: u64 = 0;
+
+    fn hash_walk(base: &Path, current: &Path, acc: &mut String, latest_mtime: &mut u64) {
         let Ok(entries) = fs::read_dir(current) else {
             return;
         };
         let mut items: Vec<_> = entries.flatten().map(|e| e.path()).collect();
         items.sort();
         for p in items {
+            let rel = p.strip_prefix(base).unwrap_or(&p);
             if let Ok(meta) = fs::symlink_metadata(&p) {
-                let len = meta.len();
                 let mtime = meta
                     .modified()
                     .ok()
                     .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                     .map(|d| d.as_secs())
                     .unwrap_or(0);
-                acc.push_str(&format!("{}:{len}:{mtime};", p.display()));
-                if p.is_dir() && !meta.file_type().is_symlink() {
-                    hash_walk(&p, acc);
+                if mtime > *latest_mtime {
+                    *latest_mtime = mtime;
+                }
+                if meta.file_type().is_symlink() {
+                    let target = fs::read_link(&p)
+                        .map(|t| t.display().to_string())
+                        .unwrap_or_default();
+                    acc.push_str(&format!("L:{}:{target};", rel.display()));
+                } else if p.is_dir() {
+                    acc.push_str(&format!("D:{};", rel.display()));
+                    hash_walk(base, &p, acc, latest_mtime);
+                } else {
+                    let len = meta.len();
+                    let content_hash = fs::read(&p).map(|b| fnv1a_64(&b)).unwrap_or(0);
+                    acc.push_str(&format!("F:{}:{len}:{content_hash:016x};", rel.display()));
                 }
             }
         }
     }
-    hash_walk(dir, &mut acc);
-    acc
+
+    hash_walk(dir, dir, &mut acc, &mut latest_mtime);
+    (acc, latest_mtime)
 }
 
 pub fn scan_skills(
@@ -200,22 +233,29 @@ pub fn scan_skills(
             .map(|m| m.file_type().is_symlink())
             .unwrap_or(false);
 
-        let sync_state = match (in_collection, in_global) {
+        let (sync_state, diff_direction) = match (in_collection, in_global) {
             (true, true) => {
                 if is_symlink_global {
-                    SyncState::Synced
+                    (SyncState::Synced, None)
                 } else {
-                    let c_fp = dir_fingerprint(&col_map[&id]);
-                    let g_fp = dir_fingerprint(&glob_map[&id]);
+                    let (c_fp, c_mtime) = dir_fingerprint(&col_map[&id]);
+                    let (g_fp, g_mtime) = dir_fingerprint(&glob_map[&id]);
                     if c_fp == g_fp {
-                        SyncState::Synced
+                        (SyncState::Synced, None)
                     } else {
-                        SyncState::Modified
+                        let dir = if c_mtime > g_mtime {
+                            DiffDirection::LibraryNewer
+                        } else if g_mtime > c_mtime {
+                            DiffDirection::GlobalNewer
+                        } else {
+                            DiffDirection::Diverged
+                        };
+                        (SyncState::Modified, Some(dir))
                     }
                 }
             }
-            (true, false) => SyncState::CollectionOnly,
-            (false, true) => SyncState::GlobalOnly,
+            (true, false) => (SyncState::CollectionOnly, None),
+            (false, true) => (SyncState::GlobalOnly, None),
             (false, false) => unreachable!(),
         };
 
@@ -240,11 +280,14 @@ pub fn scan_skills(
 
         skills.push(SkillEntry {
             selected: previous_selection.contains(&id),
+            collection_path: col_map.get(&id).cloned(),
+            global_path: glob_map.get(&id).cloned(),
             id,
             in_collection,
             in_global,
             is_symlink_global,
             sync_state,
+            diff_direction,
             frontmatter_name: fm_name,
             description,
             line_count,
@@ -255,4 +298,51 @@ pub fn scan_skills(
     }
 
     skills
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_test_dir(label: &str) -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("skillforge_test_{label}_{nanos}"));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn slug_validation_rules() {
+        assert!(is_valid_skill_slug("my-skill-1"));
+        assert!(!is_valid_skill_slug(""));
+        assert!(!is_valid_skill_slug("-leading"));
+        assert!(!is_valid_skill_slug("trailing-"));
+        assert!(!is_valid_skill_slug("double--dash"));
+        assert!(!is_valid_skill_slug("UpperCase"));
+    }
+
+    #[test]
+    fn fingerprint_matches_identical_dirs_across_locations() {
+        let root = temp_test_dir("fp");
+        let a = root.join("lib/demo");
+        let b = root.join("glob/demo");
+        fs::create_dir_all(&a).unwrap();
+        fs::create_dir_all(&b).unwrap();
+        fs::write(a.join("SKILL.md"), "---\nname: demo\ndescription: hi\n---\nBody\n").unwrap();
+        fs::write(b.join("SKILL.md"), "---\nname: demo\ndescription: hi\n---\nBody\n").unwrap();
+
+        let (fp_a, _) = dir_fingerprint(&a);
+        let (fp_b, _) = dir_fingerprint(&b);
+        assert_eq!(fp_a, fp_b);
+
+        fs::write(b.join("SKILL.md"), "---\nname: demo\ndescription: changed\n---\nBody\n").unwrap();
+        let (fp_b2, _) = dir_fingerprint(&b);
+        assert_ne!(fp_a, fp_b2);
+
+        let _ = fs::remove_dir_all(&root);
+    }
 }

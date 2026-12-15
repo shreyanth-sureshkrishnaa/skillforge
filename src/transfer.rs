@@ -82,6 +82,12 @@ pub fn transfer_skill(
         ),
     };
 
+    if let (Ok(canon_src), Ok(canon_dst)) = (fs::canonicalize(&src), fs::canonicalize(&dst))
+        && canon_src == canon_dst
+    {
+        return Ok(format!("'{skill_id}' is already linked"));
+    }
+
     match mode {
         TransferMode::Copy => copy_dir_recursive(&src, &dst)?,
         TransferMode::Symlink => link_dir(&src, &dst)?,
@@ -132,4 +138,39 @@ pub fn create_skill_scaffold(
 
     fs::write(skill_dir.join("SKILL.md"), template).map_err(|e| e.to_string())?;
     Ok(skill_dir)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_test_dir(label: &str) -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("skillforge_tx_{label}_{nanos}"));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn copy_deploy_and_symlink_pull_guard() {
+        let root = temp_test_dir("guard");
+        let col = root.join("col");
+        let glob = root.join("glob");
+        create_skill_scaffold(&col, "alpha-skill", "Alpha description").unwrap();
+
+        let msg = transfer_skill("alpha-skill", &col, &glob, Direction::DeployToGlobal, TransferMode::Symlink).unwrap();
+        assert!(msg.contains("Deployed"));
+        assert!(glob.join("alpha-skill/SKILL.md").exists());
+
+        // Pulling a symlinked global skill back in Copy mode must NOT delete the library source
+        let pull_msg = transfer_skill("alpha-skill", &col, &glob, Direction::PullToCollection, TransferMode::Copy).unwrap();
+        assert!(pull_msg.contains("already linked"));
+        assert!(col.join("alpha-skill/SKILL.md").exists());
+
+        let _ = fs::remove_dir_all(&root);
+    }
 }
