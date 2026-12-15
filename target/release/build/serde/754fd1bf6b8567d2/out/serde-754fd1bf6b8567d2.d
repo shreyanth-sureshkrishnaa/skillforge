@@ -1,0 +1,14 @@
+/home/shreyanth/Projects/skillforge/target/release/build/serde/754fd1bf6b8567d2/out/serde-754fd1bf6b8567d2.d: /home/shreyanth/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/lib.rs /home/shreyanth/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/integer128.rs /home/shreyanth/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/private/mod.rs /home/shreyanth/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/private/de.rs /home/shreyanth/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/private/ser.rs /home/shreyanth/Projects/skillforge/target/release/build/serde/66fd68f71666de70/out/private.rs
+
+/home/shreyanth/Projects/skillforge/target/release/build/serde/754fd1bf6b8567d2/out/libserde-754fd1bf6b8567d2.rlib: /home/shreyanth/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/lib.rs /home/shreyanth/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/integer128.rs /home/shreyanth/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/private/mod.rs /home/shreyanth/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/private/de.rs /home/shreyanth/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/private/ser.rs /home/shreyanth/Projects/skillforge/target/release/build/serde/66fd68f71666de70/out/private.rs
+
+/home/shreyanth/Projects/skillforge/target/release/build/serde/754fd1bf6b8567d2/out/libserde-754fd1bf6b8567d2.rmeta: /home/shreyanth/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/lib.rs /home/shreyanth/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/integer128.rs /home/shreyanth/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/private/mod.rs /home/shreyanth/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/private/de.rs /home/shreyanth/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/private/ser.rs /home/shreyanth/Projects/skillforge/target/release/build/serde/66fd68f71666de70/out/private.rs
+
+/home/shreyanth/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/lib.rs:
+/home/shreyanth/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/integer128.rs:
+/home/shreyanth/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/private/mod.rs:
+/home/shreyanth/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/private/de.rs:
+/home/shreyanth/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/src/private/ser.rs:
+/home/shreyanth/Projects/skillforge/target/release/build/serde/66fd68f71666de70/out/private.rs:
+
+# env-dep:OUT_DIR=/home/shreyanth/Projects/skillforge/target/release/build/serde/66fd68f71666de70/out
